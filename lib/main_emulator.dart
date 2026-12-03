@@ -13,6 +13,7 @@ import 'services/vendor_menu_repository.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   const host = String.fromEnvironment('EMULATOR_HOST', defaultValue: '10.0.2.2');
+  debugPrint('UAT DEBUG: Firebase emulator host = $host');
   const checkoutFlag = bool.fromEnvironment('EMULATOR_CHECKOUT', defaultValue: false);
   if (!kDebugMode || !['10.0.2.2', '127.0.0.1', 'localhost'].contains(host)) {
     throw StateError('Use a debug build and a local Firebase emulator host.');
@@ -29,8 +30,17 @@ Future<void> main() async {
   );
   final auth = FirebaseAuth.instanceFor(app: app);
   final db = FirebaseFirestore.instanceFor(app: app);
-  await auth.useAuthEmulator(host, 9099);
-  db.useFirestoreEmulator(host, 8080);
+  await auth.useAuthEmulator(
+    host,
+    9099,
+    automaticHostMapping: false,
+  );
+
+  db.useFirestoreEmulator(
+    host,
+    8080,
+    automaticHostMapping: false,
+  );
   db.settings = const Settings(persistenceEnabled: false);
   // The private repository is created only here, after both services have been
   // routed to emulators. Ordinary main.dart retains the disabled repository.

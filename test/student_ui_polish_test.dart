@@ -129,7 +129,7 @@ void main() {
     expect(tester.widget<IconButton>(quantityButton('Increase quantity')).onPressed, isNull);
     expect(find.text('Subtotal: RM 170.00'), findsOneWidget);
     await press(tester, find.text('Add to Cart')); expect(selection.lines.single.quantity, 20);
-    await press(tester, find.text('Cart (20)'), delta: -200); expect(cartVisits, 1);
+    await press(tester, find.byKey(const ValueKey('stall-menu-cart')), delta: -200); expect(cartVisits, 1);
   });
 
   testWidgets('Menu filters use stable IDs even when a category is named All', (tester) async {

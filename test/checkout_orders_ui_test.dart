@@ -18,7 +18,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(412, 915));
     await tester.pumpAndSettle();
     await stage.tap(tester, 'Alpha Kitchen'); await stage.tap(tester, 'Select Food');
-    await stage.tap(tester, 'Add to Cart'); await stage.tap(tester, 'Cart (1)');
+    await stage.tap(tester, 'Add to Cart'); await tester.tap(find.byKey(const ValueKey('stall-menu-cart'))); await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('cart-review-checkout'))); await tester.pumpAndSettle();
   }
   CheckoutRequest draft(stage.TestRepository repo, {String student = 'test-user', String vendor = 'alpha'}) => CheckoutRequest(

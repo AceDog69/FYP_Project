@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:my_fyp_app/models/confirmed_order.dart';
 import 'package:my_fyp_app/models/preparation_stats.dart';
 import 'package:my_fyp_app/models/user_profile.dart';
 import 'package:my_fyp_app/models/vendor_menu.dart';
 import 'package:my_fyp_app/models/vendor_stall.dart';
 import 'package:my_fyp_app/screens/vendor_dashboard.dart';
+import 'package:my_fyp_app/screens/home_screen.dart';
 import 'package:my_fyp_app/services/auth_repository.dart';
 import 'package:my_fyp_app/theme/app_theme.dart';
 import 'stage_one_test.dart' as stage;
+import 'student_queue_test.dart' as queue;
+import 'support/fake_order_repository.dart' show receiptFor, progressed;
 
 Future<stage.TestRepository> launchVendor(WidgetTester tester) async {
   final repo = stage.TestRepository();
@@ -142,6 +146,83 @@ void main() {
     expect(find.text('alex@example.com'), findsOneWidget);
     await stage.tap(tester, 'Logout');
     expect(find.text('Welcome Back'), findsOneWidget);
+  });
+
+  testWidgets('Vendor Orders badge counts unique Pending orders and updates on status changes', (tester) async {
+    final repo = stage.TestRepository()..session(stage.profile(AccountRole.vendor, setup: true));
+    addTearDown(repo.dispose);
+    await stage.launch(tester, repo);
+    final badge = find.byKey(const ValueKey('vendor-pending-orders-badge'));
+    expect(tester.widget<Badge>(badge).isLabelVisible, isFalse);
+    final first = receiptFor(queue.queueRequest('1', vendor: 'test-user'), 1);
+    final second = receiptFor(queue.queueRequest('2', vendor: 'test-user'), 2);
+    repo.orderRepository.receipts[first.order.id] = first;
+    repo.orderRepository.emit(); await tester.pumpAndSettle();
+    expect(tester.widget<Badge>(badge).isLabelVisible, isTrue);
+    expect(find.descendant(of: badge, matching: find.text('1')), findsOneWidget);
+    repo.orderRepository.receipts[first.order.id] = first;
+    repo.orderRepository.emit(); await tester.pumpAndSettle();
+    expect(find.descendant(of: badge, matching: find.text('1')), findsOneWidget);
+    repo.orderRepository.receipts[second.order.id] = second;
+    repo.orderRepository.emit(); await tester.pumpAndSettle();
+    expect(find.descendant(of: badge, matching: find.text('2')), findsOneWidget);
+    repo.orderRepository.receipts[first.order.id] = OrderReceipt(progressed(first.order), first.items);
+    repo.orderRepository.emit(); await tester.pumpAndSettle();
+    expect(find.descendant(of: badge, matching: find.text('1')), findsOneWidget);
+    await tester.tap(find.text('Orders')); await tester.pumpAndSettle();
+    expect(tester.widget<Badge>(badge).isLabelVisible, isTrue);
+    repo.orderRepository.cached = true; repo.orderRepository.emit(); await tester.pumpAndSettle();
+    expect(tester.widget<Badge>(badge).isLabelVisible, isFalse);
+    repo.orderRepository.cached = false;
+    repo.orderRepository.errorTarget = 'orders'; repo.orderRepository.streamError = StateError('offline');
+    repo.orderRepository.emit(); await tester.pumpAndSettle();
+    expect(tester.widget<Badge>(badge).isLabelVisible, isFalse);
+    repo.orderRepository.errorTarget = null; repo.orderRepository.streamError = null;
+    repo.orderRepository.emit(); await tester.pumpAndSettle();
+    expect(find.descendant(of: badge, matching: find.text('1')), findsOneWidget);
+    final ready = progressed(progressed(second.order));
+    repo.orderRepository.receipts[second.order.id] = OrderReceipt(ready, second.items);
+    repo.orderRepository.emit(); await tester.pumpAndSettle();
+    expect(tester.widget<Badge>(badge).isLabelVisible, isFalse);
+    final completed = progressed(ready);
+    repo.orderRepository.receipts[second.order.id] = OrderReceipt(completed, second.items);
+    repo.orderRepository.emit(); await tester.pumpAndSettle();
+    expect(tester.widget<Badge>(badge).isLabelVisible, isFalse);
+  });
+
+  testWidgets('Vendor badge hides loading counts and caps large counts at 99+', (tester) async {
+    final repo = stage.TestRepository()..session(stage.profile(AccountRole.vendor, setup: true));
+    addTearDown(repo.dispose); repo.orderRepository.loading = true;
+    await stage.launch(tester, repo);
+    final badge = find.byKey(const ValueKey('vendor-pending-orders-badge'));
+    expect(tester.widget<Badge>(badge).isLabelVisible, isFalse);
+    repo.orderRepository.loading = false;
+    for (var i = 1; i <= 101; i++) {
+      final receipt = receiptFor(queue.queueRequest('$i', vendor: 'test-user'), i);
+      repo.orderRepository.receipts[receipt.order.id] = receipt;
+    }
+    repo.orderRepository.emit(); await tester.pumpAndSettle();
+    expect(tester.widget<Badge>(badge).isLabelVisible, isTrue);
+    expect(find.descendant(of: badge, matching: find.text('99+')), findsOneWidget);
+  });
+
+  testWidgets('Vendor account switch and logout do not retain the previous badge count', (tester) async {
+    final repo = stage.TestRepository()..session(stage.profile(AccountRole.vendor, setup: true));
+    addTearDown(repo.dispose);
+    final first = receiptFor(queue.queueRequest('1', vendor: 'test-user'), 1);
+    repo.orderRepository.receipts[first.order.id] = first;
+    await tester.pumpWidget(MaterialApp(home: HomeScreen(profile: stage.profile(AccountRole.vendor, setup: true), repository: repo)));
+    await tester.pumpAndSettle();
+    final badge = find.byKey(const ValueKey('vendor-pending-orders-badge'));
+    expect(find.descendant(of: badge, matching: find.text('1')), findsOneWidget);
+    repo.session(const UserProfile(uid: 'other-vendor', fullName: 'Other', email: 'other@example.com',
+      phoneNumber: '0123456789', role: AccountRole.vendor, stallSetupComplete: true, stallId: 'other-vendor'));
+    await tester.pumpWidget(MaterialApp(home: HomeScreen(profile: repo.currentProfile!, repository: repo)));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Badge>(badge).isLabelVisible, isFalse);
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: Text('Welcome Back'))));
+    repo.session(null);
+    expect(find.byKey(const ValueKey('vendor-pending-orders-badge')), findsNothing);
   });
 
   testWidgets('Student screens never request a vendor stall', (tester) async {

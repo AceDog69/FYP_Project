@@ -13,17 +13,22 @@ class StallMenuHeader extends StatelessWidget {
       borderRadius: BorderRadius.vertical(bottom: Radius.circular(24))),
     child: LayoutBuilder(builder: (context, constraints) {
       const titleStyle = TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700);
-      const actionStyle = TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600);
       double width(String value, TextStyle style) {
         final painter = TextPainter(text: TextSpan(text: value, style: DefaultTextStyle.of(context).style.merge(style)),
           textDirection: Directionality.of(context), textScaler: MediaQuery.textScalerOf(context), maxLines: 1)..layout();
         final result = painter.width; painter.dispose(); return result;
       }
-      final cartLabel = 'Cart ($itemCount)', actionWidth = width('Cart ($itemCount)', actionStyle) + 24;
+      const actionWidth = 48.0;
       final inline = 48 + 12 + width('Stall Menu', titleStyle) + 12 + (actionWidth < 48 ? 48 : actionWidth) <= constraints.maxWidth;
-      final cart = TextButton(key: const ValueKey('stall-menu-cart'), onPressed: onCart,
-        style: TextButton.styleFrom(foregroundColor: Colors.white, textStyle: actionStyle,
-          minimumSize: const Size(48, 48), padding: const EdgeInsets.symmetric(horizontal: 12)), child: Text(cartLabel));
+      final cart = Semantics(button: true, label: 'Shopping cart, $itemCount items', child: IconButton(
+        key: const ValueKey('stall-menu-cart'), tooltip: 'Shopping cart, $itemCount items', onPressed: onCart,
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48), icon: Stack(clipBehavior: Clip.none, children: [
+          const Icon(Icons.shopping_cart_outlined, color: Colors.white, size: 26),
+          if (itemCount > 0) Positioned(right: -9, top: -8, child: Container(key: const ValueKey('stall-menu-cart-badge'),
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+            constraints: const BoxConstraints(minWidth: 18, minHeight: 18), child: Text(itemCount > 99 ? '99+' : '$itemCount',
+              textAlign: TextAlign.center, style: const TextStyle(color: primaryOrange, fontSize: 11, fontWeight: FontWeight.w700))))])));
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           IconButton(tooltip: 'Back', onPressed: Navigator.canPop(context) ? () => Navigator.maybePop(context) : null,

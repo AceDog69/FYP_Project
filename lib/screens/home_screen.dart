@@ -16,6 +16,7 @@ import 'student_cart_screen.dart';
 import '../services/student_cart.dart';
 import '../services/checkout_controller.dart';
 import '../models/confirmed_order.dart';
+import '../models/vendor_menu.dart';
 import 'checkout_screen.dart';
 import 'orders_screen.dart';
 import 'student_queue_screen.dart';
@@ -42,10 +43,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   String? _error;
   bool get _vendor => widget.profile.role == AccountRole.vendor;
   ReadyNotifications? _ready;
+  Stream<MenuData<ConfirmedOrder>>? _vendorOrders;
   @override
   void initState() {
-    super.initState(); WidgetsBinding.instance.addObserver(this); _listenForReady();
+    super.initState(); WidgetsBinding.instance.addObserver(this); _listenForReady(); _listenForVendorOrders();
   }
+  void _listenForVendorOrders() => _vendorOrders = _vendor
+      ? widget.repository.orderRepository?.orders(vendor: true).asBroadcastStream(
+          onCancel: (subscription) => subscription.cancel(),
+        )
+      : null;
   void _listenForReady() {
     _ready?.removeListener(_readyChanged); _ready?.dispose();
     _ready = _vendor ? null : ReadyNotifications(studentUid: widget.profile.uid,
@@ -57,7 +64,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void didUpdateWidget(covariant HomeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.profile.uid != widget.profile.uid || oldWidget.profile.role != widget.profile.role ||
-        oldWidget.repository != widget.repository) { _listenForReady(); }
+        oldWidget.repository != widget.repository) { _listenForReady(); _listenForVendorOrders(); }
   }
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) { _ready?.setForeground(state == AppLifecycleState.resumed); }
@@ -245,7 +252,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             icon: !_vendor && i == 4 ? Badge(key: const ValueKey('student-notification-indicator'),
               isLabelVisible: (_ready?.unreadCount ?? 0) > 0,
               label: Text((_ready?.unreadCount ?? 0) > 99 ? '99+' : '${_ready?.unreadCount ?? 0}'),
-              backgroundColor: primaryOrange, child: Icon(_icons[i], size: 23)) : Icon(_icons[i], size: 23),
+              backgroundColor: primaryOrange, child: Icon(_icons[i], size: 23)) : _vendor && i == 1
+              ? StreamBuilder<MenuData<ConfirmedOrder>>(stream: _vendorOrders, builder: (context, snapshot) {
+                  final verified = !snapshot.hasError && snapshot.connectionState == ConnectionState.active && snapshot.hasData && !snapshot.data!.cached;
+                  final count = verified ? snapshot.data!.items.where((o) => o.status == 'Pending').map((o) => o.id).toSet().length : 0;
+                  return Semantics(label: verified ? 'Orders, $count pending orders' : 'Orders, pending count unavailable',
+                    child: Badge(key: const ValueKey('vendor-pending-orders-badge'), isLabelVisible: verified && count > 0,
+                      label: Text(count > 99 ? '99+' : '$count'), backgroundColor: Colors.red, textColor: Colors.white,
+                      child: Icon(_icons[i], size: 23)));
+                }) : Icon(_icons[i], size: 23),
             label: _labels[i],
           ),
         ),

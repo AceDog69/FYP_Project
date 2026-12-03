@@ -47,7 +47,7 @@ void main() {
     await openBowl(tester, 'Alpha Kitchen');
     await tester.tap(find.byTooltip('Increase quantity')); await tester.pumpAndSettle();
     expect(find.text('Subtotal: RM 17.00'), findsOneWidget);
-    await stage.tap(tester, 'Add to Cart'); await stage.tap(tester, 'Cart (2)');
+    await stage.tap(tester, 'Add to Cart'); await tester.tap(find.byKey(const ValueKey('stall-menu-cart'))); await tester.pumpAndSettle();
     expect(tester.widget<Text>(find.byKey(const ValueKey('commerce-total'))).data, 'RM 17.00');
     expect(tester.widget<BottomNavigationBar>(find.byType(BottomNavigationBar)).items.length, 5);
     await tester.tap(find.byTooltip('Increase bowl')); await tester.pumpAndSettle();
@@ -68,12 +68,12 @@ void main() {
   testWidgets('switching stalls Cancel preserves cart; Confirm replaces it; Remove is confirmed', (tester) async {
     final repo = repository(); addTearDown(repo.dispose); await stage.launch(tester, repo);
     await openBowl(tester, 'Alpha Kitchen'); await stage.tap(tester, 'Add to Cart');
-    await stage.tap(tester, 'Cart (1)'); await stage.tap(tester, 'Continue Browsing');
+    await tester.tap(find.byKey(const ValueKey('stall-menu-cart'))); await tester.pumpAndSettle(); await stage.tap(tester, 'Continue Browsing');
     await openBowl(tester, 'Beta Kitchen'); await stage.tap(tester, 'Add to Cart');
     expect(find.text('Switch stalls?'), findsOneWidget);
     await stage.tap(tester, 'Cancel'); expect(find.text('Food selection'), findsOneWidget);
     await stage.tap(tester, 'Add to Cart'); await stage.tap(tester, 'Switch Stall');
-    await stage.tap(tester, 'Cart (1)'); expect(find.text('Beta Kitchen'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('stall-menu-cart'))); await tester.pumpAndSettle(); expect(find.text('Beta Kitchen'), findsOneWidget);
     expect(find.text('Alpha Kitchen'), findsNothing);
     await tester.tap(find.byTooltip('Remove bowl')); await tester.pumpAndSettle(); await stage.tap(tester, 'Cancel');
     expect(find.text('Rice Bowl'), findsOneWidget);
@@ -148,7 +148,7 @@ void main() {
   testWidgets('Cart flags live price/name changes and applies latest details only after review', (tester) async {
     final repo = repository(); addTearDown(repo.dispose); await stage.launch(tester, repo);
     await openBowl(tester, 'Alpha Kitchen'); await stage.tap(tester, 'Add to Cart');
-    await stage.tap(tester, 'Cart (1)');
+    await tester.tap(find.byKey(const ValueKey('stall-menu-cart'))); await tester.pumpAndSettle();
     repo.catalogRepository.foodItems['alpha']![0] = food('bowl', name: 'Updated Bowl', price: 905, revision: 2);
     repo.catalogRepository.emit(); await tester.pumpAndSettle();
     expect(find.textContaining('Menu details changed'), findsOneWidget);

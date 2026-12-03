@@ -70,7 +70,9 @@ void main() {
     expect((tester.getCenter(title).dy - tester.getCenter(action).dy).abs(), lessThan(1));
     expect((tester.getCenter(back).dy - tester.getCenter(action).dy).abs(), lessThan(1));
     expect(tester.getSize(action).height, greaterThanOrEqualTo(48)); expect(tester.getSize(back).width, greaterThanOrEqualTo(48));
-    cart.add(await repo.selection('alpha', 'bowl'), 20); await tester.pumpAndSettle(); expect(find.text('Cart (20)'), findsOneWidget);
+    expect(find.byIcon(Icons.shopping_cart_outlined), findsOneWidget); expect(find.byKey(const ValueKey('stall-menu-cart-badge')), findsNothing);
+    cart.add(await repo.selection('alpha', 'bowl'), 20); await tester.pumpAndSettle();
+    expect(find.text('20'), findsOneWidget); expect(find.byKey(const ValueKey('stall-menu-cart-badge')), findsOneWidget);
     await press(tester, action); expect(visits, 1); expect(tester.takeException(), isNull);
   });
 
